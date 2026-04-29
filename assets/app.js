@@ -245,9 +245,30 @@ async function loadGlobalStatus() {
 
 function buildQueue(username) {
   const allIndexes = shuffledIndexes(state.conversations.length, username);
-  const remaining = allIndexes.filter((index) => !state.globalDecisions.has(state.conversations[index].id));
-  state.completedAll = remaining.length === 0 && allIndexes.length > 0;
-  return state.completedAll ? allIndexes : remaining;
+  state.completedAll = allIndexes.length > 0 && allIndexes.every((index) => isGloballyTagged(index));
+  return allIndexes;
+}
+
+function isGloballyTagged(queueIndex) {
+  return state.globalDecisions.has(state.conversations[queueIndex]?.id);
+}
+
+function findNextUntaggedIndex(startIndex) {
+  if (!state.queue.length) return -1;
+  for (let offset = 1; offset <= state.queue.length; offset += 1) {
+    const candidate = (startIndex + offset) % state.queue.length;
+    if (!isGloballyTagged(state.queue[candidate])) return candidate;
+  }
+  return -1;
+}
+
+function findUntaggedIndexAtOrAfter(startIndex) {
+  if (!state.queue.length) return -1;
+  for (let offset = 0; offset < state.queue.length; offset += 1) {
+    const candidate = (startIndex + offset) % state.queue.length;
+    if (!isGloballyTagged(state.queue[candidate])) return candidate;
+  }
+  return -1;
 }
 
 async function persistAnnotation(decision, options = {}) {
@@ -283,15 +304,14 @@ async function persistAnnotation(decision, options = {}) {
   }
 
   state.globalDecisions.set(current.id, decision);
+  state.completedAll = state.queue.length > 0 && state.queue.every((index) => isGloballyTagged(index));
   if (options.keepCurrent) {
     // Tag edits on an already-reviewed item should not advance the reviewer.
-  } else if (state.completedAll) {
-    state.queue = buildQueue(state.username);
-  } else if (state.index < state.queue.length - 1) {
-    state.index += 1;
   } else {
-    state.queue = buildQueue(state.username);
-    state.index = 0;
+    const nextUntaggedIndex = findNextUntaggedIndex(state.index);
+    if (nextUntaggedIndex >= 0) {
+      state.index = nextUntaggedIndex;
+    }
   }
 
   if (state.username) {
@@ -393,7 +413,7 @@ async function render() {
   renderMetadata(convo);
   renderTranscript(convo);
   els.prevButton.disabled = state.index === 0;
-  els.nextButton.disabled = state.index >= state.queue.length - 1;
+  els.nextButton.disabled = state.completedAll ? state.index >= state.queue.length - 1 : findNextUntaggedIndex(state.index) < 0;
 }
 
 async function startReview() {
@@ -412,6 +432,10 @@ async function startReview() {
   state.queue = buildQueue(username);
   state.index = Number(localStorage.getItem(`${localKey(username)}:index`) || 0);
   state.index = Math.min(Math.max(state.index, 0), Math.max(state.queue.length - 1, 0));
+  if (!state.completedAll) {
+    const startIndex = findUntaggedIndexAtOrAfter(state.index);
+    state.index = startIndex >= 0 ? startIndex : state.index;
+  }
 
   if (globalStatusError) {
     setStatus(`Using Supabase, but global progress RPC is missing: ${globalStatusError.message}`);
@@ -425,7 +449,14 @@ async function startReview() {
 
 async function move(delta) {
   if (!state.queue.length) return;
-  state.index = Math.min(Math.max(state.index + delta, 0), state.queue.length - 1);
+  if (delta < 0 || state.completedAll) {
+    state.index = Math.min(Math.max(state.index + delta, 0), state.queue.length - 1);
+  } else {
+    const nextUntaggedIndex = findNextUntaggedIndex(state.index);
+    if (nextUntaggedIndex >= 0) {
+      state.index = nextUntaggedIndex;
+    }
+  }
   if (state.username) {
     localStorage.setItem(`${localKey(state.username)}:index`, String(state.index));
   }

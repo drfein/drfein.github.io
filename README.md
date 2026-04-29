@@ -22,6 +22,8 @@ Then open `http://localhost:8080`.
 
 The app uses row-level security. A user can read and write annotations only for the username they type into the app, passed through the `x-reviewer-username` request header.
 
+Tags are saved in `review_annotations.metadata.tags`. Global completion progress uses the `review_public_status()` RPC, which returns only per-conversation status counts so the queue can skip conversations already accepted/rejected by any reviewer.
+
 This is lightweight reviewer separation, not strong authentication. For private reviewer data, add Supabase Auth before sharing the site publicly.
 
 ## GitHub Pages

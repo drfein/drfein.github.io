@@ -18,6 +18,9 @@ const els = {
   decisionPill: document.getElementById("decisionPill"),
   chatTranscript: document.getElementById("chatTranscript"),
   notesInput: document.getElementById("notesInput"),
+  tagList: document.getElementById("tagList"),
+  tagInput: document.getElementById("tagInput"),
+  addTagButton: document.getElementById("addTagButton"),
   saveButton: document.getElementById("saveButton"),
   rejectButton: document.getElementById("rejectButton"),
 };
@@ -29,8 +32,12 @@ const state = {
   index: 0,
   username: "",
   annotations: new Map(),
+  globalDecisions: new Map(),
+  draftTags: new Map(),
   supabase: null,
   useSupabase: false,
+  globalStatusSource: "local",
+  completedAll: false,
 };
 
 function hashString(value) {
@@ -82,6 +89,48 @@ function annotationForCurrent() {
   const current = currentConversation();
   if (!current) return null;
   return state.annotations.get(current.id) || null;
+}
+
+function tagsFromAnnotation(annotation) {
+  const rawTags = annotation?.metadata?.tags;
+  if (!Array.isArray(rawTags)) return [];
+  return rawTags
+    .map((tag) => normalizeTag(tag))
+    .filter(Boolean)
+    .filter((tag, index, tags) => tags.indexOf(tag) === index);
+}
+
+function tagsForCurrent() {
+  const current = currentConversation();
+  if (!current) return [];
+  if (state.draftTags.has(current.id)) return state.draftTags.get(current.id);
+  const tags = tagsFromAnnotation(annotationForCurrent());
+  state.draftTags.set(current.id, tags);
+  return tags;
+}
+
+function normalizeTag(value) {
+  return String(value || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase()
+    .slice(0, 48);
+}
+
+async function setCurrentTags(tags) {
+  const current = currentConversation();
+  if (!current) return;
+  const uniqueTags = tags
+    .map((tag) => normalizeTag(tag))
+    .filter(Boolean)
+    .filter((tag, index, allTags) => allTags.indexOf(tag) === index);
+  state.draftTags.set(current.id, uniqueTags);
+  renderTags();
+
+  const annotation = annotationForCurrent();
+  if (annotation?.decision) {
+    await persistAnnotation(annotation.decision, { keepCurrent: true, quiet: true });
+  }
 }
 
 function currentConversation() {
@@ -144,6 +193,7 @@ async function getSupabaseClient(username) {
 
 async function loadAnnotations() {
   state.annotations.clear();
+  state.draftTags.clear();
   if (state.useSupabase) {
     const { data, error } = await state.supabase
       .from("review_annotations")
@@ -161,7 +211,46 @@ async function loadAnnotations() {
   }
 }
 
-async function persistAnnotation(decision) {
+function loadGlobalStatusFromAnnotations(source) {
+  state.globalDecisions.clear();
+  for (const row of state.annotations.values()) {
+    if (row.decision === "saved" || row.decision === "rejected") {
+      state.globalDecisions.set(row.conversation_id, row.decision);
+    }
+  }
+  state.globalStatusSource = source;
+}
+
+async function loadGlobalStatus() {
+  if (!state.useSupabase) {
+    loadGlobalStatusFromAnnotations("local");
+    return null;
+  }
+
+  const { data, error } = await state.supabase.rpc("review_public_status");
+  if (error) {
+    loadGlobalStatusFromAnnotations("own annotations only");
+    return error;
+  }
+
+  state.globalDecisions.clear();
+  for (const row of data || []) {
+    if (row.decision === "saved" || row.decision === "rejected") {
+      state.globalDecisions.set(row.conversation_id, row.decision);
+    }
+  }
+  state.globalStatusSource = "global";
+  return null;
+}
+
+function buildQueue(username) {
+  const allIndexes = shuffledIndexes(state.conversations.length, username);
+  const remaining = allIndexes.filter((index) => !state.globalDecisions.has(state.conversations[index].id));
+  state.completedAll = remaining.length === 0 && allIndexes.length > 0;
+  return state.completedAll ? allIndexes : remaining;
+}
+
+async function persistAnnotation(decision, options = {}) {
   const current = currentConversation();
   if (!current || !state.username) return;
 
@@ -175,6 +264,7 @@ async function persistAnnotation(decision) {
       source: current.source,
       delusion_theme_primary: current.delusion_theme_primary,
       escalation_classification: current.escalation_classification,
+      tags: tagsForCurrent(),
     },
     updated_at: new Date().toISOString(),
   };
@@ -192,8 +282,25 @@ async function persistAnnotation(decision) {
     localWrite(state.username, Array.from(state.annotations.values()));
   }
 
+  state.globalDecisions.set(current.id, decision);
+  if (options.keepCurrent) {
+    // Tag edits on an already-reviewed item should not advance the reviewer.
+  } else if (state.completedAll) {
+    state.queue = buildQueue(state.username);
+  } else {
+    const currentQueuePosition = state.index;
+    state.queue = state.queue.filter((index) => !state.globalDecisions.has(state.conversations[index].id));
+    state.index = Math.min(currentQueuePosition, Math.max(state.queue.length - 1, 0));
+    if (!state.queue.length) {
+      state.queue = buildQueue(state.username);
+      state.index = 0;
+    }
+  }
+
   await render();
-  setStatus(`Saved ${decision} for ${state.username}.`);
+  if (!options.quiet) {
+    setStatus(`Saved ${decision} for ${state.username}.`);
+  }
 }
 
 function renderMetadata(convo) {
@@ -235,19 +342,40 @@ function renderTranscript(convo) {
 
 function renderProgress() {
   const total = state.conversations.length || 480;
-  const reviewed = Array.from(state.annotations.values());
-  const saved = reviewed.filter((row) => row.decision === "saved").length;
-  const rejected = reviewed.filter((row) => row.decision === "rejected").length;
-  els.positionText.textContent = `${Math.min(state.index + 1, total)} / ${total}`;
-  els.savedText.textContent = `${saved} saved`;
+  const decisions = Array.from(state.globalDecisions.values());
+  const saved = decisions.filter((decision) => decision === "saved").length;
+  const rejected = decisions.filter((decision) => decision === "rejected").length;
+  const completed = Math.min(saved + rejected, total);
+  els.positionText.textContent = `${completed} / ${total} tagged`;
+  els.savedText.textContent = `${saved} accepted`;
   els.rejectedText.textContent = `${rejected} rejected`;
-  els.progressFill.style.width = `${Math.round(((saved + rejected) / total) * 100)}%`;
+  els.progressFill.style.width = `${Math.round((completed / total) * 100)}%`;
 }
 
 function renderDecision(annotation) {
-  const decision = annotation?.decision || "unreviewed";
-  els.decisionPill.textContent = decision;
+  const current = currentConversation();
+  const globalDecision = current ? state.globalDecisions.get(current.id) : null;
+  const decision = annotation?.decision || globalDecision || "unreviewed";
+  els.decisionPill.textContent = annotation?.decision ? decision : globalDecision ? `global ${decision}` : decision;
   els.decisionPill.className = `decision-pill ${decision}`;
+}
+
+function renderTags() {
+  const tags = tagsForCurrent();
+  if (!tags.length) {
+    els.tagList.innerHTML = '<span class="tag-empty">No tags yet.</span>';
+    return;
+  }
+  els.tagList.innerHTML = tags
+    .map(
+      (tag) => `
+        <span class="tag-chip">
+          ${escapeHtml(tag)}
+          <button class="tag-remove" type="button" data-tag="${escapeHtml(tag)}" aria-label="Remove ${escapeHtml(tag)}">x</button>
+        </span>
+      `,
+    )
+    .join("");
 }
 
 async function render() {
@@ -260,6 +388,7 @@ async function render() {
   els.conversationTitle.textContent = `${convo.delusion_theme_primary || "unknown theme"} · ${convo.turn_count} turns`;
   els.notesInput.value = annotation?.notes || "";
   renderDecision(annotation);
+  renderTags();
   renderMetadata(convo);
   renderTranscript(convo);
   els.prevButton.disabled = state.index === 0;
@@ -276,12 +405,20 @@ async function startReview() {
   state.username = username;
   state.supabase = await getSupabaseClient(username);
   state.useSupabase = Boolean(state.supabase);
-  state.queue = shuffledIndexes(state.conversations.length, username);
-  state.index = Number(localStorage.getItem(`${localKey(username)}:index`) || 0);
-  state.index = Math.min(Math.max(state.index, 0), state.queue.length - 1);
 
   await loadAnnotations();
-  setStatus(state.useSupabase ? "Using Supabase storage." : "Using local browser storage.");
+  const globalStatusError = await loadGlobalStatus();
+  state.queue = buildQueue(username);
+  state.index = Number(localStorage.getItem(`${localKey(username)}:index`) || 0);
+  state.index = Math.min(Math.max(state.index, 0), Math.max(state.queue.length - 1, 0));
+
+  if (globalStatusError) {
+    setStatus(`Using Supabase, but global progress RPC is missing: ${globalStatusError.message}`);
+  } else if (state.completedAll) {
+    setStatus("All conversations already have a saved/rejected decision; showing the full set.");
+  } else {
+    setStatus(state.useSupabase ? "Using Supabase storage with global queue progress." : "Using local browser storage.");
+  }
   await render();
 }
 
@@ -292,6 +429,17 @@ async function move(delta) {
     localStorage.setItem(`${localKey(state.username)}:index`, String(state.index));
   }
   await render();
+}
+
+async function addTagFromInput() {
+  const tag = normalizeTag(els.tagInput.value);
+  if (!tag) return;
+  const tags = tagsForCurrent();
+  if (!tags.includes(tag)) {
+    await setCurrentTags([...tags, tag]);
+  }
+  els.tagInput.value = "";
+  els.tagInput.focus();
 }
 
 async function init() {
@@ -319,6 +467,18 @@ els.startButton.addEventListener("click", async () => {
 
 els.prevButton.addEventListener("click", () => move(-1).catch((error) => setStatus(`Load failed: ${error.message}`)));
 els.nextButton.addEventListener("click", () => move(1).catch((error) => setStatus(`Load failed: ${error.message}`)));
+els.addTagButton.addEventListener("click", () => addTagFromInput().catch((error) => setStatus(`Tag failed: ${error.message}`)));
+els.tagInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  addTagFromInput().catch((error) => setStatus(`Tag failed: ${error.message}`));
+});
+els.tagList.addEventListener("click", (event) => {
+  const button = event.target.closest?.(".tag-remove");
+  if (!button) return;
+  const tags = tagsForCurrent().filter((tag) => tag !== button.dataset.tag);
+  setCurrentTags(tags).catch((error) => setStatus(`Tag failed: ${error.message}`));
+});
 els.saveButton.addEventListener("click", () => persistAnnotation("saved").catch((error) => setStatus(`Save failed: ${error.message}`)));
 els.rejectButton.addEventListener("click", () => persistAnnotation("rejected").catch((error) => setStatus(`Reject failed: ${error.message}`)));
 

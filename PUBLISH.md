@@ -45,3 +45,4 @@ window.WILDDELUSION_CONFIG = {
 
 The public anon key is expected in browser apps. The schema limits annotation reads/writes by the username header typed into the app. That is reviewer separation, not real login security.
 
+If the original schema is already installed, run `supabase/global_status_patch.sql` once to add global progress and queue skipping. The patch exposes only per-conversation decision status, not reviewer notes.

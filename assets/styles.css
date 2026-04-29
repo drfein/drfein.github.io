@@ -13,6 +13,8 @@
   --saved: #257a52;
   --rejected: #af3d31;
   --accent: #223f55;
+  --tag: #724e1f;
+  --tag-bg: #f6ead6;
   --shadow: 0 18px 45px rgba(34, 31, 25, 0.12);
   font-family: ui-sans-serif, "Avenir Next", "Segoe UI", sans-serif;
 }
@@ -327,15 +329,84 @@ textarea:focus {
 
 .annotation-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   gap: 16px;
   padding: 18px 24px;
   border-top: 1px solid var(--line);
   background: white;
 }
 
-.action-row {
+.annotation-actions {
+  display: grid;
+  gap: 14px;
   align-self: end;
+}
+
+.tags-field {
+  display: grid;
+  gap: 9px;
+}
+
+.tags-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.tags-hint {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 31px;
+}
+
+.tag-empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 31px;
+  padding: 0 9px;
+  border: 1px solid rgba(114, 78, 31, 0.24);
+  background: var(--tag-bg);
+  color: var(--tag);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.tag-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(114, 78, 31, 0.12);
+  color: var(--tag);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.tag-input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px;
+  gap: 8px;
+}
+
+.tag-input-row button {
+  min-height: 42px;
 }
 
 @media (max-width: 920px) {
@@ -356,4 +427,3 @@ textarea:focus {
     max-width: 96%;
   }
 }
-

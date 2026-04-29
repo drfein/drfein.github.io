@@ -59,9 +59,22 @@
             <span>Notes</span>
             <textarea id="notesInput" placeholder="Add review notes..."></textarea>
           </label>
-          <div class="action-row">
-            <button id="rejectButton" class="reject-button">Reject</button>
-            <button id="saveButton" class="save-button">Save</button>
+          <div class="annotation-actions">
+            <section class="tags-field" aria-label="Conversation tags">
+              <div class="tags-header">
+                <span>Tags</span>
+                <span class="tags-hint">optional</span>
+              </div>
+              <div id="tagList" class="tag-list" aria-live="polite"></div>
+              <div class="tag-input-row">
+                <input id="tagInput" placeholder="e.g. roleplay, unclear, high-risk" />
+                <button id="addTagButton" class="secondary-button" type="button">Add</button>
+              </div>
+            </section>
+            <div class="action-row">
+              <button id="rejectButton" class="reject-button">Reject</button>
+              <button id="saveButton" class="save-button">Save</button>
+            </div>
           </div>
         </footer>
       </section>
@@ -71,4 +84,3 @@
     <script type="module" src="assets/app.js"></script>
   </body>
 </html>
-

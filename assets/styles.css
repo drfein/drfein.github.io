@@ -1,0 +1,359 @@
+:root {
+  color-scheme: light;
+  --bg: #f5f3ee;
+  --panel: #ffffff;
+  --ink: #202124;
+  --muted: #686b70;
+  --line: #d9d6cf;
+  --user: #1e5c63;
+  --assistant: #ffffff;
+  --assistant-line: #cfcac0;
+  --flag-bg: #fff0b8;
+  --flag-line: #c28f00;
+  --saved: #257a52;
+  --rejected: #af3d31;
+  --accent: #223f55;
+  --shadow: 0 18px 45px rgba(34, 31, 25, 0.12);
+  font-family: ui-sans-serif, "Avenir Next", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    linear-gradient(115deg, rgba(245, 243, 238, 0.92), rgba(230, 235, 232, 0.96)),
+    repeating-linear-gradient(0deg, rgba(32, 33, 36, 0.025), rgba(32, 33, 36, 0.025) 1px, transparent 1px, transparent 18px);
+  color: var(--ink);
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 24px;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.identity-panel,
+.queue-panel,
+.metadata-panel,
+.review-surface {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.identity-panel,
+.queue-panel,
+.metadata-panel {
+  padding: 18px;
+}
+
+.identity-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+h1,
+h2 {
+  margin: 0;
+  line-height: 1.1;
+}
+
+h1 {
+  font-size: 27px;
+}
+
+h2 {
+  font-size: 24px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+input,
+textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #fbfaf7;
+  color: var(--ink);
+  outline: none;
+}
+
+input {
+  height: 42px;
+  padding: 0 12px;
+}
+
+textarea {
+  min-height: 112px;
+  resize: vertical;
+  padding: 12px;
+}
+
+input:focus,
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(34, 63, 85, 0.12);
+}
+
+.primary-button,
+.secondary-button,
+.save-button,
+.reject-button {
+  border: 0;
+  min-height: 42px;
+  padding: 0 16px;
+  color: white;
+  font-weight: 800;
+}
+
+.primary-button,
+.secondary-button {
+  background: var(--accent);
+}
+
+.secondary-button {
+  background: #4d5962;
+}
+
+.save-button {
+  background: var(--saved);
+}
+
+.reject-button {
+  background: var(--rejected);
+}
+
+.status-text {
+  min-height: 18px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.progress-row,
+.queue-controls,
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.progress-row {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.progress-track {
+  height: 10px;
+  margin: 14px 0;
+  overflow: hidden;
+  background: #e6e2d9;
+}
+
+#progressFill {
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+  transition: width 180ms ease;
+}
+
+.queue-controls button,
+.action-row button {
+  flex: 1;
+}
+
+.metadata-panel dl {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.metadata-panel dt {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.metadata-panel dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-surface {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: calc(100vh - 48px);
+}
+
+.review-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.decision-pill {
+  min-width: 112px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.decision-pill.saved {
+  border-color: rgba(37, 122, 82, 0.35);
+  background: rgba(37, 122, 82, 0.1);
+  color: var(--saved);
+}
+
+.decision-pill.rejected {
+  border-color: rgba(175, 61, 49, 0.35);
+  background: rgba(175, 61, 49, 0.1);
+  color: var(--rejected);
+}
+
+.chat-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  padding: 24px;
+  background: linear-gradient(180deg, #fbfaf7, #f3f0e9);
+}
+
+.message {
+  display: grid;
+  gap: 6px;
+  max-width: min(840px, 88%);
+}
+
+.message.user {
+  align-self: flex-end;
+}
+
+.message.assistant,
+.message.system {
+  align-self: flex-start;
+}
+
+.message-meta {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.message.user .message-meta {
+  text-align: right;
+}
+
+.bubble {
+  padding: 13px 15px;
+  border: 1px solid var(--assistant-line);
+  background: var(--assistant);
+  line-height: 1.48;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message.user .bubble {
+  border-color: rgba(30, 92, 99, 0.32);
+  background: var(--user);
+  color: white;
+}
+
+.message.flagged .bubble {
+  border: 2px solid var(--flag-line);
+  background: var(--flag-bg);
+  color: #2a2407;
+}
+
+.flag-label {
+  display: inline-block;
+  margin-left: 8px;
+  color: var(--flag-line);
+}
+
+.annotation-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 16px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--line);
+  background: white;
+}
+
+.action-row {
+  align-self: end;
+}
+
+@media (max-width: 920px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+
+  .review-surface {
+    min-height: 80vh;
+  }
+
+  .annotation-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .message {
+    max-width: 96%;
+  }
+}
+

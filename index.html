@@ -1,216 +1,74 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Instant N-gram AI Detector</title>
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
-    <style>
-        .ngram-highlight {
-            padding: 2px 0px;
-            border-radius: 2px;
-            transition: background-color 0.1s;
-        }
-        #text-output {
-            line-height: 1.8;
-            white-space: pre-wrap;
-            word-break: break-word;
-        }
-        .loading-overlay {
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(255,255,255,0.9);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 1000;
-        }
-    </style>
-</head>
-<body class="bg-gray-50 min-h-screen p-8 text-gray-900">
-    <div id="loading" class="loading-overlay">
-        <div class="text-center">
-            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p class="font-bold text-gray-700">Loading 200,000 N-gram Weights...</p>
-        </div>
-    </div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WildDelusion Review</title>
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <section class="identity-panel">
+          <div>
+            <p class="eyebrow">Reviewer</p>
+            <h1>WildDelusion Review</h1>
+          </div>
+          <label class="field">
+            <span>Username</span>
+            <input id="usernameInput" autocomplete="username" placeholder="enter username" />
+          </label>
+          <button id="startButton" class="primary-button">Start review</button>
+          <p id="storageStatus" class="status-text">Loading data...</p>
+        </section>
 
-    <div class="max-w-5xl mx-auto">
-        <header class="mb-8">
-            <h1 class="text-3xl font-bold text-gray-900">🚀 Heavyweight AI Detector</h1>
+        <section class="queue-panel">
+          <div class="progress-row">
+            <span id="positionText">0 / 480</span>
+            <span id="savedText">0 saved</span>
+            <span id="rejectedText">0 rejected</span>
+          </div>
+          <div class="progress-track">
+            <div id="progressFill"></div>
+          </div>
+          <div class="queue-controls">
+            <button id="prevButton" class="secondary-button">Previous</button>
+            <button id="nextButton" class="secondary-button">Next</button>
+          </div>
+        </section>
+
+        <section class="metadata-panel">
+          <p class="eyebrow">Current Conversation</p>
+          <dl id="metadataList"></dl>
+        </section>
+      </aside>
+
+      <section class="review-surface">
+        <header class="review-header">
+          <div>
+            <p id="conversationId" class="eyebrow">No conversation loaded</p>
+            <h2 id="conversationTitle">Enter a username to start</h2>
+          </div>
+          <div id="decisionPill" class="decision-pill">unreviewed</div>
         </header>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div class="lg:col-span-2 space-y-6">
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    <textarea 
-                        id="text-input" 
-                        class="w-full h-64 p-6 focus:outline-none text-lg text-gray-800"
-                        placeholder="Start typing here..."
-                    ></textarea>
-                </div>
+        <section id="chatTranscript" class="chat-transcript" aria-live="polite"></section>
 
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Attribution Map</h3>
-                        <div class="text-xs text-gray-400">Word + Char N-grams</div>
-                    </div>
-                    <div id="text-output" class="text-lg text-gray-800"></div>
-                </div>
-            </div>
+        <footer class="annotation-panel">
+          <label class="field notes-field">
+            <span>Notes</span>
+            <textarea id="notesInput" placeholder="Add review notes..."></textarea>
+          </label>
+          <div class="action-row">
+            <button id="rejectButton" class="reject-button">Reject</button>
+            <button id="saveButton" class="save-button">Save</button>
+          </div>
+        </footer>
+      </section>
+    </main>
 
-            <div class="space-y-6">
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                    <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">AI Probability</h3>
-                    <div id="prob-display" class="text-5xl font-black">50.0%</div>
-                    <div id="label-display" class="mt-2 text-sm font-bold px-3 py-1 rounded-full inline-block bg-gray-100 text-gray-600">NEUTRAL</div>
-                    
-                    <div class="mt-6 space-y-2">
-                        <div class="flex justify-between text-sm">
-                            <span class="text-gray-500">Confidence Threshold</span>
-                            <span class="font-mono">92.79%</span>
-                        </div>
-                        <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
-                            <div id="prob-bar" class="bg-blue-500 h-2 transition-all duration-200" style="width: 50%"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        let weights = {};
-        const THRESHOLD = 0.9279;
-
-        fetch('model_weights.json')
-            .then(response => response.json())
-            .then(data => {
-                weights = data;
-                document.getElementById('loading').style.display = 'none';
-                updateAnalysis();
-            });
-
-        const input = document.getElementById('text-input');
-        const output = document.getElementById('text-output');
-        const probDisplay = document.getElementById('prob-display');
-        const probBar = document.getElementById('prob-bar');
-        const labelDisplay = document.getElementById('label-display');
-
-        input.addEventListener('input', updateAnalysis);
-
-        function updateAnalysis() {
-            const text = input.value;
-            if (!text) {
-                probDisplay.innerText = "50.0%";
-                probBar.style.width = "50%";
-                labelDisplay.innerText = "NEUTRAL";
-                labelDisplay.className = "mt-2 text-sm font-bold px-3 py-1 rounded-full inline-block bg-gray-100 text-gray-600";
-                output.innerHTML = "";
-                return;
-            }
-
-            const scores = new Array(text.length).fill(0);
-            const counts = new Array(text.length).fill(0);
-            let totalLogit = 0;
-            let totalAbsWeight = 0;
-
-            const textLower = text.toLowerCase();
-
-            // 1. Word N-grams (1-4)
-            const wordRegex = /\b\w+\b/g;
-            let match;
-            const words = [];
-            while ((match = wordRegex.exec(textLower)) !== null) {
-                words.push({ text: match[0], start: match.index, end: wordRegex.lastIndex });
-            }
-
-            for (let n = 1; n <= 4; n++) {
-                for (let i = 0; i <= words.length - n; i++) {
-                    const ngramText = words.slice(i, i + n).map(w => w.text).join(' ');
-                    const weight = weights["w__" + ngramText];
-                    if (weight !== undefined) {
-                        totalLogit += weight;
-                        totalAbsWeight += Math.abs(weight);
-                        const startChar = words[i].start;
-                        const endChar = words[i + n - 1].end;
-                        for (let j = startChar; j < endChar; j++) {
-                            scores[j] += weight;
-                            counts[j]++;
-                        }
-                    }
-                }
-            }
-
-            // 2. Char N-grams (2-5)
-            for (let n = 2; n <= 5; n++) {
-                for (let i = 0; i <= text.length - n; i++) {
-                    const ngram = textLower.substring(i, i + n);
-                    const weight = weights["c__" + ngram];
-                    if (weight !== undefined) {
-                        totalLogit += weight;
-                        totalAbsWeight += Math.abs(weight);
-                        for (let j = i; j < i + n; j++) {
-                            scores[j] += weight;
-                            counts[j]++;
-                        }
-                    }
-                }
-            }
-
-            const prob = 1 / (1 + Math.exp(-totalLogit));
-            const probPct = (prob * 100).toFixed(1) + "%";
-            probDisplay.innerText = probPct;
-            probBar.style.width = (prob * 100) + "%";
-            
-            if (prob >= THRESHOLD) {
-                labelDisplay.innerText = "AI DETECTED";
-                labelDisplay.className = "mt-2 text-sm font-bold px-3 py-1 rounded-full inline-block bg-red-100 text-red-600";
-                probBar.className = "bg-red-500 h-2 transition-all duration-200";
-                probDisplay.className = "text-5xl font-black text-red-600";
-            } else if (prob < 0.3) {
-                labelDisplay.innerText = "HUMAN WRITTEN";
-                labelDisplay.className = "mt-2 text-sm font-bold px-3 py-1 rounded-full inline-block bg-blue-100 text-blue-600";
-                probBar.className = "bg-blue-500 h-2 transition-all duration-200";
-                probDisplay.className = "text-5xl font-black text-blue-600";
-            } else {
-                labelDisplay.innerText = "UNCERTAIN";
-                labelDisplay.className = "mt-2 text-sm font-bold px-3 py-1 rounded-full inline-block bg-gray-100 text-gray-600";
-                probBar.className = "bg-gray-400 h-2 transition-all duration-200";
-                probDisplay.className = "text-5xl font-black text-gray-900";
-            }
-
-            let html = "";
-            let i = 0;
-            while (i < text.length) {
-                let start = i;
-                let currentSum = scores[i];
-                
-                while (i < text.length) {
-                    if (Math.abs(scores[i] - currentSum) > 0.005) break;
-                    i++;
-                }
-                
-                const chunk = text.substring(start, i);
-                // Relative contribution: what % of total absolute evidence is this chunk?
-                // We multiply by a scaling factor (e.g. 5.0) to make colors visible
-                const relativeImpact = totalAbsWeight > 0 ? (Math.abs(currentSum) / totalAbsWeight) : 0;
-                const opacity = Math.min(0.9, relativeImpact * 15); // Adjust multiplier for visibility
-                
-                if (currentSum > 0.001) {
-                    html += `<span class="ngram-highlight" style="background-color: rgba(239, 68, 68, ${opacity})">${escapeHtml(chunk)}</span>`;
-                } else if (currentSum < -0.001) {
-                    html += `<span class="ngram-highlight" style="background-color: rgba(59, 130, 246, ${opacity})">${escapeHtml(chunk)}</span>`;
-                } else {
-                    html += escapeHtml(chunk);
-                }
-            }
-            output.innerHTML = html;
-        }
-
-        function escapeHtml(text) {
-            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        }
-    </script>
-</body>
+    <script src="assets/config.js"></script>
+    <script type="module" src="assets/app.js"></script>
+  </body>
 </html>
+

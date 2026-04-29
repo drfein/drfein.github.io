@@ -8,6 +8,8 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 
 let missing = 0;
 let badFlagged = 0;
+let badFlaggedText = 0;
+let badFlaggedRole = 0;
 for (const row of manifest.conversations) {
   const filePath = path.join(root, "data", "conversations", row.file);
   if (!fs.existsSync(filePath)) {
@@ -15,8 +17,19 @@ for (const row of manifest.conversations) {
     continue;
   }
   const conversation = JSON.parse(fs.readFileSync(filePath, "utf8"));
-  const flagged = conversation.messages.filter((message) => message.is_flagged).length;
-  if (flagged !== 1) badFlagged += 1;
+  const flaggedMessages = conversation.messages.filter((message) => message.is_flagged);
+  if (flaggedMessages.length !== 1) {
+    badFlagged += 1;
+    continue;
+  }
+
+  const flagged = flaggedMessages[0];
+  const flaggedText = String(conversation.flagged_text || "").trim();
+  const flaggedContent = String(flagged.content || "").trim();
+  if (flaggedText !== flaggedContent && !flaggedContent.includes(flaggedText) && !flaggedText.includes(flaggedContent)) {
+    badFlaggedText += 1;
+  }
+  if (flagged.role !== "user") badFlaggedRole += 1;
 }
 
 console.log(JSON.stringify({
@@ -24,9 +37,10 @@ console.log(JSON.stringify({
   manifest_rows: manifest.conversations.length,
   missing_files: missing,
   conversations_without_exactly_one_flagged_message: badFlagged,
+  conversations_where_flagged_text_misses_highlighted_message: badFlaggedText,
+  conversations_where_highlighted_message_is_not_user: badFlaggedRole,
 }, null, 2));
 
-if (manifest.count !== 480 || manifest.conversations.length !== 480 || missing || badFlagged) {
+if (manifest.count !== 480 || manifest.conversations.length !== 480 || missing || badFlagged || badFlaggedText || badFlaggedRole) {
   process.exit(1);
 }
-

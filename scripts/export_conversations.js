@@ -12,6 +12,26 @@ function normalizeRole(role) {
   return "assistant";
 }
 
+function normalizeText(value) {
+  return String(value || "").trim();
+}
+
+function resolveFlaggedIndex(row, messages) {
+  const flaggedText = normalizeText(row.flagged_text);
+  if (flaggedText) {
+    const exactIndex = messages.findIndex((message) => normalizeText(message.content) === flaggedText);
+    if (exactIndex >= 0) return exactIndex;
+
+    const containedIndex = messages.findIndex((message) => {
+      const content = normalizeText(message.content);
+      return content.includes(flaggedText) || flaggedText.includes(content);
+    });
+    if (containedIndex >= 0) return containedIndex;
+  }
+
+  return Number.isInteger(row.flagged_msg_idx) ? row.flagged_msg_idx : null;
+}
+
 function readRows() {
   return fs
     .readFileSync(SOURCE, "utf8")
@@ -23,6 +43,7 @@ function readRows() {
         ? JSON.parse(row.full_conversation)
         : row.full_conversation;
       const id = row.conversation_hash || `row_${index}`;
+      const flaggedIndex = resolveFlaggedIndex(row, messages);
       return {
         id,
         row_index: index,
@@ -30,7 +51,7 @@ function readRows() {
         language: row.language || "",
         country: row.country || "",
         turn_count: row.turn_count || messages.length,
-        flagged_msg_idx: Number.isInteger(row.flagged_msg_idx) ? row.flagged_msg_idx : null,
+        flagged_msg_idx: flaggedIndex,
         flagged_text: row.flagged_text || "",
         escalated: Boolean(row.escalated),
         escalation_classification: row.escalation_classification || "",
@@ -45,7 +66,7 @@ function readRows() {
         messages: messages.map((message, messageIndex) => ({
           role: normalizeRole(message.role),
           content: String(message.content || ""),
-          is_flagged: messageIndex === row.flagged_msg_idx,
+          is_flagged: messageIndex === flaggedIndex,
         })),
       };
     });

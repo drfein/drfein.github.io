@@ -287,14 +287,15 @@ async function persistAnnotation(decision, options = {}) {
     // Tag edits on an already-reviewed item should not advance the reviewer.
   } else if (state.completedAll) {
     state.queue = buildQueue(state.username);
+  } else if (state.index < state.queue.length - 1) {
+    state.index += 1;
   } else {
-    const currentQueuePosition = state.index;
-    state.queue = state.queue.filter((index) => !state.globalDecisions.has(state.conversations[index].id));
-    state.index = Math.min(currentQueuePosition, Math.max(state.queue.length - 1, 0));
-    if (!state.queue.length) {
-      state.queue = buildQueue(state.username);
-      state.index = 0;
-    }
+    state.queue = buildQueue(state.username);
+    state.index = 0;
+  }
+
+  if (state.username) {
+    localStorage.setItem(`${localKey(state.username)}:index`, String(state.index));
   }
 
   await render();
